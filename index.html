@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>แต่งรูปครอบครัว — ลบริ้วรอยและปรับโทนสี</title>
+  <meta name="description" content="แต่งรูปลบริ้วรอย เกลี่ยผิว และปรับโทนสีแบบใช้ในครอบครัว ประมวลผลบนเครื่อง 100% ไม่ส่งรูปขึ้นเซิร์ฟเวอร์" />
+
+  <!-- PWA & Mobile Meta Tags -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0d0f13" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="แต่งรูปครอบครัว" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+
+  <!-- Thai Font (with graceful offline system font fallback) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" />
+            <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>แต่งรูปครอบครัว</h1>
+          <span class="privacy-pill">
+            <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            บนเครื่อง 100%
+          </span>
+        </div>
+      </div>
+
+      <div id="editor-actions" class="top-actions hidden">
+        <button id="btn-change-photo" class="icon-text-btn" type="button" title="เปลี่ยนรูปใหม่">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          <span>เปลี่ยนรูป</span>
+        </button>
+
+        <button id="btn-reset" class="icon-text-btn" type="button" title="รีเซ็ตการปรับแต่งทั้งหมด">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="1 4 1 10 7 10"></polyline>
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+          </svg>
+          <span>รีเซ็ต</span>
+        </button>
+
+        <button id="btn-save" class="primary-save-btn" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>บันทึกรูป</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Hidden File Inputs -->
+    <input id="input-gallery" type="file" accept="image/*" class="sr-only" />
+    <input id="input-camera" type="file" accept="image/*" capture="user" class="sr-only" />
+
+    <!-- Main Stage -->
+    <main class="stage" id="stage">
+      <!-- Empty / Welcome State -->
+      <section id="empty-state" class="empty-state">
+        <div class="hero-card">
+          <div class="hero-badge">ปลอดภัย ใช้กันเองในครอบครัว</div>
+          <h2>แต่งผิวเนียนสวยเป็นธรรมชาติ<br />ได้ง่ายๆ ในไม่กี่แตะ</h2>
+          <p class="hero-desc">
+            ลบริ้วรอย เกลี่ยผิว และปรับโทนสีแบบอัตโนมัติด้วย AI ที่ทำงานบนเครื่องของคุณ 100% รูปภาพจะไม่ถูกส่งออกจากเครื่อง
+          </p>
+
+          <div class="upload-actions">
+            <button id="btn-pick-gallery" class="cta-btn cta-primary" type="button">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+              <span>เลือกรูปจากอัลบั้ม</span>
+            </button>
+
+            <button id="btn-take-photo" class="cta-btn cta-secondary" type="button">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                <circle cx="12" cy="13" r="4"></circle>
+              </svg>
+              <span>ถ่ายรูปใหม่</span>
+            </button>
+          </div>
+
+          <div class="feature-chips">
+            <span>AI จับใบหน้าอัตโนมัติ</span>
+            <span>เว้นดวงตา-ปากคมชัด</span>
+            <span>แปรงแตะลบเฉพาะจุด</span>
+            <span>ฟิลเตอร์กดทีเดียวจบ</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Canvas Workspace -->
+      <section id="canvas-workspace" class="canvas-workspace hidden">
+        <div class="canvas-wrapper" id="canvas-wrapper">
+          <canvas id="preview-canvas"></canvas>
+          <canvas id="overlay-canvas"></canvas>
+        </div>
+
+        <!-- Floating Status Badge -->
+        <div id="face-status-badge" class="floating-badge hidden">
+          <span class="status-dot"></span>
+          <span id="face-status-text">กำลังวิเคราะห์ใบหน้า...</span>
+        </div>
+
+        <!-- Before/After Indicator -->
+        <div id="before-indicator" class="before-indicator hidden">ภาพต้นฉบับ</div>
+
+        <!-- Press & Hold Before/After Button -->
+        <button id="btn-compare" class="compare-btn" type="button" aria-label="กดค้างเพื่อดูภาพก่อนแต่ง">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <span>กดค้างดูต้นฉบับ</span>
+        </button>
+      </section>
+
+      <!-- Loading Overlay -->
+      <div id="loading-overlay" class="loading-overlay hidden" role="status" aria-live="polite">
+        <div class="loading-box">
+          <div class="spinner"></div>
+          <p id="loading-text">กำลังเตรียมระบบ...</p>
+          <small id="loading-subtext">ประมวลผลบนเครื่อง ไม่มีการส่งรูปขึ้นเซิร์ฟเวอร์</small>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Controls Panel (Visible when image is loaded) -->
+    <section id="controls-panel" class="controls-panel hidden">
+      <!-- Panel Content Area -->
+      <div class="panel-body">
+        <!-- Tab 1: Smart Skin Smoothing -->
+        <div id="panel-skin" class="tab-panel active">
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="slider-smooth">ความเนียนผิว / ลบริ้วรอย</label>
+              <span id="val-smooth" class="slider-val">0%</span>
+            </div>
+            <input id="slider-smooth" type="range" min="0" max="100" value="0" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="slider-brighten">ผิวสว่างใส</label>
+              <span id="val-brighten" class="slider-val">0%</span>
+            </div>
+            <input id="slider-brighten" type="range" min="0" max="100" value="0" />
+          </div>
+
+          <div class="skin-footer-row">
+            <button id="btn-toggle-mask" class="chip-btn" type="button">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0"></path>
+              </svg>
+              <span>ดูบริเวณผิวที่จับได้</span>
+            </button>
+            <span class="hint-text">เว้นดวงตา คิ้ว รูจมูก และปากอัตโนมัติ</span>
+          </div>
+        </div>
+
+        <!-- Tab 2: Manual Touch-up Brush -->
+        <div id="panel-brush" class="tab-panel">
+          <div class="brush-hint-bar">
+            <span>ใช้นิ้วแตะหรือลากบนรูปเพื่อลบริ้วรอยเฉพาะจุด (เช่น ใต้ตา หน้าผาก ลำคอ)</span>
+          </div>
+
+          <div class="slider-row-two">
+            <div class="slider-group compact">
+              <div class="slider-header">
+                <label for="slider-brush-size">ขนาดหัวแปรง</label>
+                <span id="val-brush-size" class="slider-val">40</span>
+              </div>
+              <input id="slider-brush-size" type="range" min="15" max="100" value="40" />
+            </div>
+
+            <div class="slider-group compact">
+              <div class="slider-header">
+                <label for="slider-brush-strength">ความเนียนแปรง</label>
+                <span id="val-brush-strength" class="slider-val">75%</span>
+              </div>
+              <input id="slider-brush-strength" type="range" min="20" max="100" value="75" />
+            </div>
+          </div>
+
+          <div class="brush-actions">
+            <button id="btn-brush-undo" class="chip-btn" type="button" disabled>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 7v6h6"></path>
+                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+              </svg>
+              <span>ย้อนกลับ (Undo)</span>
+              <span id="brush-count-badge" class="count-pill hidden">0</span>
+            </button>
+
+            <button id="btn-brush-clear" class="chip-btn danger-subtle" type="button" disabled>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              </svg>
+              <span>ล้างรอยแปรง</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 3: Color & Tone -->
+        <div id="panel-color" class="tab-panel">
+          <!-- Preset Strip -->
+          <div class="preset-strip" role="listbox" aria-label="ฟิลเตอร์สำเร็จรูป">
+            <button class="preset-card active" data-preset="original" type="button">
+              <span class="preset-swatch swatch-original"></span>
+              <span class="preset-name">ต้นฉบับ</span>
+            </button>
+            <button class="preset-card" data-preset="natural-glow" type="button">
+              <span class="preset-swatch swatch-natural"></span>
+              <span class="preset-name">ผิวใสธรรมชาติ</span>
+            </button>
+            <button class="preset-card" data-preset="bright-clean" type="button">
+              <span class="preset-swatch swatch-clean"></span>
+              <span class="preset-name">สว่างคลีน</span>
+            </button>
+            <button class="preset-card" data-preset="warm-soft" type="button">
+              <span class="preset-swatch swatch-warm"></span>
+              <span class="preset-name">โทนอุ่นละมุน</span>
+            </button>
+            <button class="preset-card" data-preset="warm-film" type="button">
+              <span class="preset-swatch swatch-film"></span>
+              <span class="preset-name">ฟิล์มวินเทจ</span>
+            </button>
+          </div>
+
+          <!-- Fine-tune Sliders -->
+          <div class="tone-sliders-grid">
+            <div class="slider-group compact">
+              <div class="slider-header">
+                <label for="slider-brightness">ความสว่าง</label>
+                <span id="val-brightness" class="slider-val">0</span>
+              </div>
+              <input id="slider-brightness" type="range" min="-50" max="50" value="0" />
+            </div>
+
+            <div class="slider-group compact">
+              <div class="slider-header">
+                <label for="slider-contrast">คอนทราสต์</label>
+                <span id="val-contrast" class="slider-val">0</span>
+              </div>
+              <input id="slider-contrast" type="range" min="-50" max="50" value="0" />
+            </div>
+
+            <div class="slider-group compact">
+              <div class="slider-header">
+                <label for="slider-saturation">ความสดของสี</label>
+                <span id="val-saturation" class="slider-val">0</span>
+              </div>
+              <input id="slider-saturation" type="range" min="-50" max="50" value="0" />
+            </div>
+
+            <div class="slider-group compact">
+              <div class="slider-header">
+                <label for="slider-warmth">อุณหภูมิสี (อุ่น-เย็น)</label>
+                <span id="val-warmth" class="slider-val">0</span>
+              </div>
+              <input id="slider-warmth" type="range" min="-50" max="50" value="0" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Navigation Tabs -->
+      <nav class="tab-bar" role="tablist">
+        <button class="tab-btn active" data-tab="skin" role="tab" aria-selected="true" type="button">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" />
+            <path d="M5 17l.9 2.1L8 20l-2.1.9L5 23l-.9-2.1L2 20l2.1-.9L5 17z" />
+          </svg>
+          <span>ผิวเนียน</span>
+        </button>
+
+        <button class="tab-btn" data-tab="brush" role="tab" aria-selected="false" type="button">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18.37 2.63L14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3z"></path>
+            <path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"></path>
+          </svg>
+          <span>แปรงแตะลบ</span>
+        </button>
+
+        <button class="tab-btn" data-tab="color" role="tab" aria-selected="false" type="button">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="13.5" cy="6.5" r="2.5"></circle>
+            <circle cx="17.5" cy="10.5" r="2.5"></circle>
+            <circle cx="8.5" cy="7.5" r="2.5"></circle>
+            <circle cx="6.5" cy="12.5" r="2.5"></circle>
+            <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.68 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z"></path>
+          </svg>
+          <span>โทนสี</span>
+        </button>
+      </nav>
+    </section>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

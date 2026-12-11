@@ -1,0 +1,26 @@
+{
+  "name": "แต่งรูปครอบครัว - ลบริ้วรอยและปรับโทนสี",
+  "short_name": "แต่งรูปครอบครัว",
+  "description": "เว็บแอปแต่งรูปลบริ้วรอย เกลี่ยผิว และปรับโทนสี ประมวลผลบนเครื่อง 100% ปลอดภัย ไม่ส่งรูปขึ้นเซิร์ฟเวอร์",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0f13",
+  "theme_color": "#0d0f13",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
