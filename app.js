@@ -103,7 +103,7 @@ function showToast(message, duration = 2600) {
 }
 
 // Loading Overlay Helper
-function setLoading(visible, title = 'กำลังประมวลผล...', sub = 'ประมวลผลบนเครื่อง ไม่มีการส่งรูปขึ้นเซิร์ฟเวอร์') {
+function setLoading(visible, title = 'กำลังประมวลผล...', sub = 'กรุณารอสักครู่') {
   els.loadingText.textContent = title;
   els.loadingSubtext.textContent = sub;
   els.loadingOverlay.classList.toggle('hidden', !visible);
@@ -211,13 +211,13 @@ async function handleFileSelected(file) {
     // Update face detection status badge
     els.faceStatusBadge.classList.remove('hidden', 'warning');
     if (info.faceCount > 0) {
-      els.faceStatusText.textContent = `ตรวจพบ ${info.faceCount} ใบหน้า • เว้นตาและปากอัตโนมัติ`;
+      els.faceStatusText.textContent = `ตรวจพบ ${info.faceCount} ใบหน้า`;
     } else if (info.detectionError) {
       els.faceStatusBadge.classList.add('warning');
-      els.faceStatusText.textContent = 'โหลด AI ไม่สำเร็จ • ใช้แปรงแตะลบและโทนสีได้';
+      els.faceStatusText.textContent = 'ไม่สามารถโหลดระบบวิเคราะห์ใบหน้า • ใช้แปรงรีทัชได้';
     } else {
       els.faceStatusBadge.classList.add('warning');
-      els.faceStatusText.textContent = 'ไม่พบใบหน้าชัดเจน • ใช้แปรงแตะลบเฉพาะจุดได้';
+      els.faceStatusText.textContent = 'ไม่พบใบหน้า • ใช้แปรงรีทัชเฉพาะจุดได้';
     }
 
     syncUIFromState();
@@ -521,7 +521,7 @@ els.btnSave.addEventListener('click', async () => {
     });
 
     const timestamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
-    const fileName = `family-retouch-${timestamp}.jpg`;
+    const fileName = `FSmooth-${timestamp}.jpg`;
     const file = new File([blob], fileName, { type: 'image/jpeg' });
 
     // Try Web Share API on iPhone / Android first if supported
@@ -534,10 +534,10 @@ els.btnSave.addEventListener('click', async () => {
       try {
         await navigator.share({
           files: [file],
-          title: 'แต่งรูปครอบครัว',
-          text: 'รูปภาพที่แต่งเสร็จแล้ว'
+          title: 'FSmooth',
+          text: 'ภาพที่รีทัชด้วย FSmooth'
         });
-        showToast('แชร์ / บันทึกรูปภาพเรียบร้อยแล้ว');
+        showToast('บันทึกภาพเรียบร้อยแล้ว');
         return;
       } catch (shareErr) {
         // If user cancelled share sheet, don't force download

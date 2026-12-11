@@ -1,4 +1,4 @@
-const CACHE_NAME = 'family-retouch-v2';
+const CACHE_NAME = 'fsmooth-v3';
 const APP_SHELL = [
   './',
   './index.html',
