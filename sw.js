@@ -1,4 +1,4 @@
-const CACHE_NAME = 'family-retouch-v1';
+const CACHE_NAME = 'family-retouch-v2';
 const APP_SHELL = [
   './',
   './index.html',

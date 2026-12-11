@@ -355,7 +355,7 @@ function buildFaceMaskAlpha(faceLandmarksList, w, h) {
   }
 
   // Feather edges proportionally to face size
-  const featherRadius = Math.max(3, Math.round(avgFaceWidth * 0.045));
+  const featherRadius = Math.max(2, Math.round(avgFaceWidth * 0.045));
   return boxBlurAlpha(alpha, w, h, featherRadius, 2);
 }
 
@@ -570,7 +570,10 @@ export class RetouchEngine {
           delegate
         },
         runningMode: 'IMAGE',
-        numFaces: 5,
+        numFaces: 15,
+        minFaceDetectionConfidence: 0.22,
+        minFacePresenceConfidence: 0.22,
+        minTrackingConfidence: 0.22,
         outputFaceBlendshapes: false,
         outputFacialTransformationMatrixes: false
       });
@@ -637,15 +640,17 @@ export class RetouchEngine {
       this.previewHeight
     );
 
-    // Run MediaPipe Face Landmarker
+    // Run MediaPipe Face Landmarker (Multi-scale & Tiled for group / distant photos)
     this.faceLandmarks = [];
     let detectionError = null;
     try {
       const landmarker = await this.initFaceLandmarker(onStatus);
-      if (onStatus) onStatus('กำลังจับตำแหน่งใบหน้า ดวงตา และริมฝีปาก...');
-      await this._yieldFrame();
-      const result = landmarker.detect(offCanvas);
-      this.faceLandmarks = result?.faceLandmarks || [];
+      this.faceLandmarks = await this._detectFacesMultiScale(
+        landmarker,
+        img,
+        offCanvas,
+        onStatus
+      );
     } catch (err) {
       console.error('FaceLandmarker error:', err);
       detectionError = err;
@@ -666,6 +671,180 @@ export class RetouchEngine {
       faceCount: this.faceLandmarks.length,
       detectionError
     };
+  }
+
+  /**
+   * Multi-scale & overlapping tiled face detection:
+   * - Pass 1: Full image (catches close/medium faces)
+   * - Pass 2: 2x2 overlapping tiles + center tile (1.67x zoom, catches group photos & medium-far faces)
+   * - Pass 3: 3x3 overlapping fine tiles when faces are small or 0 found (2.4x zoom, catches distant/full-body photos)
+   */
+  async _detectFacesMultiScale(landmarker, sourceImg, fullCanvas, onStatus) {
+    const candidates = [];
+    const srcW = sourceImg.width;
+    const srcH = sourceImg.height;
+
+    const addDetections = (faceList, rx, ry, rw, rh) => {
+      if (!faceList || faceList.length === 0) return;
+      for (const lm of faceList) {
+        const localBox = this._getLandmarkBounds(lm);
+        // Check if face touches an interior tile edge (partial/clipped face)
+        const clipped =
+          (rx > 0.001 && localBox.minX < 0.015) ||
+          (rx + rw < 0.999 && localBox.maxX > 0.985) ||
+          (ry > 0.001 && localBox.minY < 0.015) ||
+          (ry + rh < 0.999 && localBox.maxY > 0.985);
+
+        // Map landmarks back to full-image normalized [0..1] space
+        const mapped = new Array(lm.length);
+        for (let i = 0; i < lm.length; i++) {
+          mapped[i] = {
+            x: rx + lm[i].x * rw,
+            y: ry + lm[i].y * rh,
+            z: (lm[i].z || 0) * rw
+          };
+        }
+
+        const fullBox = this._getLandmarkBounds(mapped);
+        // Prefer unclipped faces; among unclipped, prefer zoomed-in tiles where face is comfortably sized
+        const localSpan = Math.max(localBox.w, localBox.h);
+        const zoomBonus = localSpan <= 0.65 ? (1 / rw) * 10 : 5;
+        const score = (clipped ? 0 : 100) + zoomBonus;
+
+        candidates.push({ landmarks: mapped, box: fullBox, score, clipped });
+      }
+    };
+
+    // Pass 1: Full frame
+    if (onStatus) onStatus('กำลังจับตำแหน่งใบหน้า ดวงตา และริมฝีปาก...');
+    await this._yieldFrame();
+    const fullRes = landmarker.detect(fullCanvas);
+    addDetections(fullRes?.faceLandmarks, 0, 0, 1, 1);
+
+    // Reusable tile canvas for zoomed crops
+    const tileCanvas = document.createElement('canvas');
+    const tileCtx = tileCanvas.getContext('2d');
+
+    const runTiles = async (tiles, maxTileSide) => {
+      for (const [rx, ry, rw, rh] of tiles) {
+        const cropW = rw * srcW;
+        const cropH = rh * srcH;
+        const scale = Math.min(1, maxTileSide / Math.max(cropW, cropH));
+        tileCanvas.width = Math.max(64, Math.round(cropW * scale));
+        tileCanvas.height = Math.max(64, Math.round(cropH * scale));
+        tileCtx.drawImage(
+          sourceImg,
+          rx * srcW,
+          ry * srcH,
+          cropW,
+          cropH,
+          0,
+          0,
+          tileCanvas.width,
+          tileCanvas.height
+        );
+        const res = landmarker.detect(tileCanvas);
+        addDetections(res?.faceLandmarks, rx, ry, rw, rh);
+      }
+    };
+
+    // Pass 2: 2x2 overlapping tiles + center tile (great for group photos & medium-far shots)
+    if (onStatus) onStatus('กำลังสแกนใบหน้าเพิ่มเติมทั่วทั้งภาพ...');
+    await this._yieldFrame();
+    const pass2Tiles = [
+      [0.0, 0.0, 0.6, 0.6],
+      [0.4, 0.0, 0.6, 0.6],
+      [0.0, 0.4, 0.6, 0.6],
+      [0.4, 0.4, 0.6, 0.6],
+      [0.2, 0.2, 0.6, 0.6]
+    ];
+    await runTiles(pass2Tiles, 640);
+
+    let merged = this._deduplicateFaces(candidates);
+
+    // Check if faces are still missing or appear small (distant / full-body / large group photo)
+    const maxFaceW = merged.reduce((m, item) => Math.max(m, item.box.w), 0);
+    const needsDeepScan = merged.length === 0 || maxFaceW < 0.14;
+
+    if (needsDeepScan) {
+      if (onStatus) onStatus('กำลังซูมสแกนใบหน้าระยะไกล...');
+      await this._yieldFrame();
+      const pass3Tiles = [
+        [0.0, 0.0, 0.42, 0.46],
+        [0.29, 0.0, 0.42, 0.46],
+        [0.58, 0.0, 0.42, 0.46],
+        [0.0, 0.27, 0.42, 0.46],
+        [0.29, 0.27, 0.42, 0.46],
+        [0.58, 0.27, 0.42, 0.46],
+        [0.0, 0.54, 0.42, 0.46],
+        [0.29, 0.54, 0.42, 0.46],
+        [0.58, 0.54, 0.42, 0.46]
+      ];
+      await runTiles(pass3Tiles, 512);
+      merged = this._deduplicateFaces(candidates);
+    }
+
+    return merged.map((item) => item.landmarks);
+  }
+
+  _getLandmarkBounds(landmarks) {
+    let minX = 1, minY = 1, maxX = 0, maxY = 0;
+    for (let i = 0; i < landmarks.length; i++) {
+      const p = landmarks[i];
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+    const w = Math.max(0.0001, maxX - minX);
+    const h = Math.max(0.0001, maxY - minY);
+    return {
+      minX,
+      minY,
+      maxX,
+      maxY,
+      w,
+      h,
+      cx: (minX + maxX) * 0.5,
+      cy: (minY + maxY) * 0.5,
+      area: w * h
+    };
+  }
+
+  _deduplicateFaces(candidates) {
+    if (candidates.length <= 1) return candidates;
+    const sorted = [...candidates].sort((a, b) => b.score - a.score);
+    const kept = [];
+
+    for (const cand of sorted) {
+      let isDuplicate = false;
+      for (const existing of kept) {
+        const b1 = cand.box;
+        const b2 = existing.box;
+
+        // Compute IoU
+        const ix1 = Math.max(b1.minX, b2.minX);
+        const iy1 = Math.max(b1.minY, b2.minY);
+        const ix2 = Math.min(b1.maxX, b2.maxX);
+        const iy2 = Math.min(b1.maxY, b2.maxY);
+        const inter = Math.max(0, ix2 - ix1) * Math.max(0, iy2 - iy1);
+        const union = b1.area + b2.area - inter;
+        const iou = union > 0 ? inter / union : 0;
+
+        // Center proximity check (handles slightly shifted crops of the same face)
+        const centerDist = Math.hypot(b1.cx - b2.cx, b1.cy - b2.cy);
+        const minSize = Math.min(Math.max(b1.w, b1.h), Math.max(b2.w, b2.h));
+
+        if (iou > 0.3 || centerDist < minSize * 0.45) {
+          isDuplicate = true;
+          break;
+        }
+      }
+      if (!isDuplicate) {
+        kept.push(cand);
+      }
+    }
+    return kept;
   }
 
   async _decodeImageFile(file) {
